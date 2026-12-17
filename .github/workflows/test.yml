@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         rust:
-          - 1.93
+          - 1.96
           - stable
           - nightly
     runs-on: ubuntu-latest

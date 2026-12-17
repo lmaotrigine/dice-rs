@@ -8,11 +8,11 @@ readme = "README.md"
 repository = "https://github.com/lmaotrigine/dice-rs"
 keywords = ["dice", "random", "rng", "prng", "dice-notation", "dice-roller"]
 categories = ["game-dev", "math", "random"]
-rust-version = "1.93"
+rust-version = "1.96"
 
 [dependencies]
-chumsky = "0.12"
-quick_cache = { version = "0.6", default-features = false, optional = true }
+chumsky = "0.14"
+quick_cache = { version = "0.8", default-features = false, optional = true }
 rand = { version = "0.10", default-features = false }
 rand_pcg = { version = "0.10", optional = true }
 rand_xoshiro = { version = "0.8", optional = true }

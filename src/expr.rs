@@ -62,7 +62,7 @@ impl Number {
     }
 
     /// The set of numbers that make up this number.
-    #[must_use]
+    #[allow(clippy::must_use_candidate)] // Iterators are implicitly #[must_use]
     #[inline]
     pub fn set(&self) -> Box<dyn Iterator<Item = &Self> + '_> {
         match &self.kind {
