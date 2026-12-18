@@ -232,7 +232,7 @@
 //! ## Traversing the result tree
 //!
 //! The raw results of rolls are represented as [`Number`][crate::expr::Number]
-//! enums. The root node is always of [kind][crate::expr::Number::kind]
+//! enums. The root node is always of [`kind()`][crate::expr::Number::kind]
 //! [`NumberKind::Expression`][crate::expr::NumberKind::Expression].
 //!
 //! The raw parse result is of type [`ast::Expression`]. Manipulating

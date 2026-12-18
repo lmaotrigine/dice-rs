@@ -216,7 +216,7 @@ assert_eq!(result.comment(), Some("I rolled a d20"));
 ## Traversing the result tree
 
 The raw results of rolls are represented as `Number`
-enums. The root node is always of [kind][crate::expr::Number::kind]
+enums. The root node is always of `kind()`
 `NumberKind::Expression`.
 
 The raw parse result is of type `ast::Expression`. Manipulating
