@@ -13,7 +13,7 @@ rust-version = "1.96"
 [dependencies]
 chumsky = "0.14"
 quick_cache = { version = "0.8", default-features = false, optional = true }
-rand = { version = "0.10", default-features = false }
+rand = { version = "0.10", default-features = false, optional = true }
 rand_pcg = { version = "0.10", optional = true }
 rand_xoshiro = { version = "0.8", optional = true }
 
@@ -23,30 +23,31 @@ criterion = "0.8"
 [features]
 default = ["pcg"]
 caching = ["dep:quick_cache"]
-pcg = ["sys_rng", "dep:rand_pcg"]
-sys_rng = ["rand/sys_rng"]
-xoshiro = ["sys_rng", "dep:rand_xoshiro"]
+pcg = ["rand", "dep:rand_pcg"]
+rand = ["rand_trait", "rand?/thread_rng"]
+rand_trait = ["dep:rand"]
+xoshiro = ["rand", "dep:rand_xoshiro"]
 
 [[bench]]
 name = "bench_roller"
 path = "benches/bench_roller.rs"
 harness = false
-required-features = ["sys_rng"]
+required-features = ["rand"]
 
 [[test]]
 name = "test_arguments"
 path = "tests/test_arguments.rs"
-required-features = ["sys_rng"]
+required-features = ["rand"]
 
 [[test]]
 name = "test_dice"
 path = "tests/test_dice.rs"
-required-features = ["sys_rng"]
+required-features = ["rand"]
 
 [[test]]
 name = "test_utils"
 path = "tests/test_utils.rs"
-required-features = ["sys_rng"]
+required-features = ["rand"]
 
 [profile.release]
 debug = 1

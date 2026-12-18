@@ -1,7 +1,7 @@
 //! Types for the evaluated expression tree generated from the parsed AST.
 
 use crate::{
-    Error,
+    Error, RandomSource,
     context::RollCounter,
     utils::{float_eq, float_ne},
 };
@@ -484,7 +484,7 @@ impl BinOp {
     /// If `op` is [`Div`][BinOpKind::Div], [`FloorDiv`][BinOpKind::FloorDiv],
     /// or [`Mod`][BinOpKind::Mod] and `right` is 0, [`Error::ZeroDivision`] is
     /// returned.
-    pub fn new(left: Number, op: BinOpKind, right: Number) -> Result<Self, Error<'static>> {
+    pub fn new(left: Number, op: BinOpKind, right: Number) -> Result<Self, Error> {
         if matches!(op, BinOpKind::Div | BinOpKind::FloorDiv | BinOpKind::Mod) && right.total() == 0.0 {
             return Err(Error::ZeroDivision);
         }
@@ -711,12 +711,12 @@ impl SetOp {
         out
     }
 
-    pub(crate) fn operate<R: rand::RngExt, C: RollCounter>(
+    pub(crate) fn operate<R: RandomSource, C: RollCounter>(
         &self,
         target: &mut Number,
         ctx: &mut C,
         rng: &mut R,
-    ) -> Result<(), Error<'static>> {
+    ) -> Result<(), Error> {
         if let NumberKind::Dice(_) = target.kind() {
             match self.op {
                 SetOpKind::Keep => self.keep(target),
@@ -756,12 +756,12 @@ impl SetOp {
         }
     }
 
-    fn reroll<R: rand::RngExt, C: RollCounter>(
+    fn reroll<R: RandomSource, C: RollCounter>(
         &self,
         target: &mut Number,
         ctx: &mut C,
         rng: &mut R,
-    ) -> Result<(), Error<'static>> {
+    ) -> Result<(), Error> {
         let mut to_reroll = self.select(target, None);
         while !to_reroll.is_empty() {
             for v in target.kept_set_mut() {
@@ -777,12 +777,12 @@ impl SetOp {
         Ok(())
     }
 
-    fn reroll_once<R: rand::RngExt, C: RollCounter>(
+    fn reroll_once<R: RandomSource, C: RollCounter>(
         &self,
         target: &mut Number,
         ctx: &mut C,
         rng: &mut R,
-    ) -> Result<(), Error<'static>> {
+    ) -> Result<(), Error> {
         let set = self.select(target, None);
         for v in target.kept_set_mut() {
             if set.contains(&v.hash_key) {
@@ -795,12 +795,12 @@ impl SetOp {
         Ok(())
     }
 
-    fn explode<R: rand::RngExt, C: RollCounter>(
+    fn explode<R: RandomSource, C: RollCounter>(
         &self,
         target: &mut Number,
         ctx: &mut C,
         rng: &mut R,
-    ) -> Result<(), Error<'static>> {
+    ) -> Result<(), Error> {
         let mut to_explode = self.select(target, None);
         let mut exploded = HashSet::new();
         while !to_explode.is_empty() {
@@ -826,12 +826,12 @@ impl SetOp {
         Ok(())
     }
 
-    fn explode_once<R: rand::RngExt, C: RollCounter>(
+    fn explode_once<R: RandomSource, C: RollCounter>(
         &self,
         target: &mut Number,
         ctx: &mut C,
         rng: &mut R,
-    ) -> Result<(), Error<'static>> {
+    ) -> Result<(), Error> {
         let set = self.select(target, None);
         let mut rolls = 0;
         for v in target.kept_set_mut() {
@@ -934,7 +934,7 @@ impl Set {
     /// # Errors
     ///
     /// If any dice-only operators are used, [`Error::Value`] is returned.
-    pub fn new(values: Vec<Number>, ops: Vec<SetOp>) -> Result<Self, Error<'static>> {
+    pub fn new(values: Vec<Number>, ops: Vec<SetOp>) -> Result<Self, Error> {
         for op in &ops {
             if !matches!(op.op, SetOpKind::Keep | SetOpKind::Drop) {
                 return Err(Error::Value("only keep and drop are valid operators for sets"));
@@ -996,7 +996,7 @@ pub struct Die {
 }
 
 impl Die {
-    fn new<R: rand::RngExt, C: RollCounter>(sides: DieSides, ctx: &mut C, rng: &mut R) -> Result<Self, Error<'static>> {
+    fn new<R: RandomSource, C: RollCounter>(sides: DieSides, ctx: &mut C, rng: &mut R) -> Result<Self, Error> {
         let mut this = Self { sides, values: vec![] };
         this.add_roll(ctx, rng)?;
         Ok(this)
@@ -1015,7 +1015,7 @@ impl Die {
         core::iter::once(&mut self.values[idx])
     }
 
-    fn add_roll<R: rand::RngExt, C: RollCounter>(&mut self, ctx: &mut C, rng: &mut R) -> Result<(), Error<'static>> {
+    fn add_roll<R: RandomSource, C: RollCounter>(&mut self, ctx: &mut C, rng: &mut R) -> Result<(), Error> {
         if let DieSides::Literal(sides) = self.sides
             && sides < 1
         {
@@ -1024,16 +1024,16 @@ impl Die {
         ctx.count_rolls(1)?;
         let n = match self.sides {
             DieSides::Percentile => {
-                let n = rng.random_range(..10u32) * 10 + rng.random_range(..10u32);
+                let n = rng.randrange(0..=9) * 10 + rng.randrange(0..=9);
                 if n == 0 { 100 } else { n }
             }
-            DieSides::Literal(sides) => rng.random_range(1..=sides),
+            DieSides::Literal(sides) => rng.randrange(1..=sides),
         };
         self.values.push(Number::new(NumberKind::Literal(Literal::new(f64::from(n)))));
         Ok(())
     }
 
-    fn reroll<R: rand::RngExt, C: RollCounter>(&mut self, ctx: &mut C, rng: &mut R) -> Result<(), Error<'static>> {
+    fn reroll<R: RandomSource, C: RollCounter>(&mut self, ctx: &mut C, rng: &mut R) -> Result<(), Error> {
         if let Some(n) = self.values.last_mut() {
             n.drop_();
         }
@@ -1082,13 +1082,13 @@ impl Dice {
     /// # Errors
     ///
     /// If `sides` has a value of 0, [`Error::Value`] is returned.
-    pub fn new<R: rand::RngExt, C: RollCounter>(
+    pub fn new<R: RandomSource, C: RollCounter>(
         num: u32,
         sides: DieSides,
         ctx: &mut C,
         rng: &mut R,
-    ) -> Result<Self, Error<'static>> {
-        let values = (0..num).map(|_| Ok(Number::from(Die::new(sides, ctx, rng)?))).collect::<Result<_, _>>()?;
+    ) -> Result<Self, Error> {
+        let values = (0..num).map(|_| Ok(Number::from(Die::new(sides, ctx, rng)?))).collect::<Result<_, Error>>()?;
         Ok(Self { num, sides, values, ops: vec![] })
     }
 
@@ -1100,11 +1100,7 @@ impl Dice {
         self.values.iter_mut()
     }
 
-    fn roll_another<R: rand::RngExt, C: RollCounter>(
-        &mut self,
-        ctx: &mut C,
-        rng: &mut R,
-    ) -> Result<(), Error<'static>> {
+    fn roll_another<R: RandomSource, C: RollCounter>(&mut self, ctx: &mut C, rng: &mut R) -> Result<(), Error> {
         self.values.push(Number::new(NumberKind::Die(Die::new(self.sides, ctx, rng)?)));
         Ok(())
     }

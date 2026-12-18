@@ -1,13 +1,13 @@
 use crate::utils::IteratorExt;
 
-/// Error type for the dice parser and evaluator
+/// Error type for the dice parser
+pub type ParseError<'src> = Vec<chumsky::error::Rich<'src, char, chumsky::span::SimpleSpan>>;
+
+/// Error type for dice evaluation
 #[derive(Debug, PartialEq, Eq)]
-pub enum Error<'src> {
+pub enum Error {
     /// A syntax error
-    ///
-    /// This is a vector of [`chumsky::error::Rich`] errors, which contain the
-    /// expected and found tokens, as well as the span of the error.
-    Syntax(Vec<chumsky::error::Rich<'src, char, chumsky::span::SimpleSpan>>),
+    Syntax(Vec<(String, Option<char>, core::ops::Range<usize>)>),
     /// A value error returned while evaluating the AST.
     Value(&'static str),
     /// Too many dice were rolled.
@@ -16,24 +16,21 @@ pub enum Error<'src> {
     ZeroDivision,
 }
 
-impl core::fmt::Display for Error<'_> {
+impl core::fmt::Display for Error {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Syntax(e) => {
                 if e.is_empty() {
                     return write!(f, "unexpected EOF");
                 }
-                for e in e {
-                    let expected = e.expected().join(", ");
-                    if e.found().is_some_and(char::is_ascii_digit) && expected.contains("integer") {
-                        write!(f, "unexpected input at {:?}: integer out of range for u32", e.span().into_range())?;
+                for (expected, found, range) in e {
+                    if found.is_some_and(|c| c.is_ascii_digit()) && expected.contains("integer") {
+                        write!(f, "unexpected input at {range:?}: integer out of range for u32")?;
                     } else {
                         write!(
                             f,
-                            "unexpected input at {:?}: expected {}, got {}",
-                            e.span().into_range(),
-                            expected,
-                            e.found().map_or_else(|| "<EOF>".to_string(), ToString::to_string)
+                            "unexpected input at {range:?}: expected {expected}, got {}",
+                            found.map_or_else(|| "<EOF>".to_string(), |c| c.to_string())
                         )?;
                     }
                 }
@@ -48,4 +45,12 @@ impl core::fmt::Display for Error<'_> {
     }
 }
 
-impl core::error::Error for Error<'_> {}
+impl core::error::Error for Error {}
+
+impl From<ParseError<'_>> for Error {
+    fn from(value: ParseError<'_>) -> Self {
+        Self::Syntax(
+            value.into_iter().map(|e| (e.expected().join(", "), e.found().copied(), e.span().into_range())).collect(),
+        )
+    }
+}

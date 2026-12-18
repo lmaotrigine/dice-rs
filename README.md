@@ -196,8 +196,7 @@ Annotations are purely visual and do not affect the evaluation of a roll.
 Parsing comments is optional. Support for this can be enabled in many ways:
 
 - Globally, using a builder, see `RollerBuilder::allow_comments`.
-- For individual rolls, using `roll_with_comments`, or setting
-  `allow_comments` to `true` in `roll_with_options`.
+- For individual rolls, using `roll_with_options`, see `RollerOptions`.
 - For individual expressions, using `parse` followed by one of the
   `roll_expr` functions.
 
@@ -206,9 +205,10 @@ free text attached to the end of an expression. Any trailing character
 sequence that cannot be otherwise parsed is parsed as a comment.
 
 ```rust
-use dice::roll_with_comments;
+use dice::{RollerOptions, roll_with_options};
 
-let result = roll_with_comments("1d20 I rolled a d20")?;
+let options = RollerOptions::new().allow_comments(true);
+let result = roll_with_options("1d20 I rolled a d20", options)?;
 assert!((1..=20).contains(&result.total()));
 assert_eq!(result.comment(), Some("I rolled a d20"));
 ```
@@ -272,16 +272,20 @@ assert!(dice::SimpleFormatter.format(result.unwrap()).starts_with("1d4 "));
 
 ## Features
 
-This library supports some optional features to enable various RNGs. If you
-wish to use a different RNG instead, consider not enabling the default
-features.
+This library supports some optional features, mainly to enable various RNGs.
+If you wish to use a different RNG instead, consider not enabling the
+default features.
 
+- `rand_trait`: Implement `RandomSource` for types that implement
+  `rand::Rng`. It is recommended to leave this enabled unless you do not
+  depend on `rand` even transitively.
 - `caching`: Cache parsing results in a `quick_cache::sync::Cache`. This
   may improve performance when rolling the same expressions multiple times.
   Note that when parsing with comments, the cache is always bypassed.
 - `pcg` (enabled by default): Use `rand_pcg::Pcg64Dxsm` as the default
-  RNG. (implies `sys_rng`, as system entropy is used to seed the RNG)
-- `sys_rng`: Use `rand::rngs::SysRng` as the default RNG.
+  RNG. (implies `rand`, as system entropy is used to seed the RNG)
+- `rand`: Use `rand::rngs::ThreadRng` as the default RNG, unless `pcg` or
+  `xoshiro` is enabled.
 - `xoshiro`: Use `rand_xoshiro::Xoshiro256PlusPlus` as the default RNG.
-  (overrides `pcg`, implies `sys_rng` as system entropy is used to seed the
+  (overrides `pcg`, implies `rand`, as system entropy is used to seed the
   RNG)

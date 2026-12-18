@@ -1,16 +1,17 @@
-use dice::{Advantage, Error, RollResult, parse, roll, roll_expr_with_default_rng, roll_with_comments};
+use dice::{Advantage, Error, RollResult, parse, roll, roll_with_options};
 
-fn roll_expr(input: &'static str, allow_comments: bool) -> Result<RollResult, Error<'static>> {
-    if allow_comments { roll_with_comments(input) } else { roll(input) }
+fn roll_expr(input: &'static str, allow_comments: bool) -> Result<RollResult, Error> {
+    let options = dice::RollerOptions::new().allow_comments(allow_comments);
+    if allow_comments { roll_with_options(input, options) } else { roll(input) }
 }
 
-fn roll_adv(input: &'static str, adv: Advantage) -> Result<RollResult, Error<'static>> {
-    let expr = parse(input, false)?;
-    roll_expr_with_default_rng(expr, adv)
+fn roll_adv(input: &'static str, adv: Advantage) -> Result<RollResult, Error> {
+    let options = dice::RollerOptions::new().advantage(adv).allow_comments(false);
+    roll_with_options(input, options)
 }
 
 #[test]
-fn test_comments() -> Result<(), Error<'static>> {
+fn test_comments() -> Result<(), Error> {
     let r = roll_expr("1d20 foo bar", true)?;
     assert!((1..=20).contains(&r.total()));
     assert_eq!(r.comment(), Some("foo bar"));
@@ -19,7 +20,7 @@ fn test_comments() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_conflicting_comments() -> Result<(), Error<'static>> {
+fn test_conflicting_comments() -> Result<(), Error> {
     let r = roll_expr("1d20 keep something", true)?;
     assert!((1..=20).contains(&r.total()));
     assert_eq!(r.comment(), Some("keep something"));
@@ -40,7 +41,7 @@ fn test_conflicting_comments() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_advantage() -> Result<(), Error<'static>> {
+fn test_advantage() -> Result<(), Error> {
     let r = roll_adv("1d20", Advantage::Advantage)?;
     assert!((1..=20).contains(&r.total()));
     assert!(format!("{r}").starts_with("2d20kh1 "));
@@ -60,9 +61,9 @@ fn test_advantage() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_ast() -> Result<(), Error<'static>> {
+fn test_ast() -> Result<(), Error> {
     let ast = parse("1d20", false)?;
-    let r = roll_expr_with_default_rng(ast, Advantage::None)?;
+    let r = dice::roll_expr(ast, Advantage::None)?;
     assert!((1..=20).contains(&r.total()));
     assert!(format!("{r}").starts_with("1d20 "));
     Ok(())

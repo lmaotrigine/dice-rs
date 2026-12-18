@@ -18,7 +18,7 @@
 //! ```rust
 //! use dice::roll;
 //!
-//! # fn main() -> Result<(), dice::Error<'static>> {
+//! # fn main() -> Result<(), dice::Error> {
 //! let result = roll("1d20 + 5")?;
 //! assert!((6..=25).contains(&result.total()));
 //! if result.crit() == dice::Crit::Success {
@@ -124,7 +124,7 @@
 //! ```rust
 //! use dice::roll;
 //!
-//! # fn main() -> Result<(), dice::Error<'static>> {
+//! # fn main() -> Result<(), dice::Error> {
 //! let mut result = roll("4d6kh3")?; // highest 3 of 4 6-sided dice
 //! assert!((3..=18).contains(&result.total()));
 //!
@@ -174,7 +174,7 @@
 //!     }
 //! }
 //!
-//! # fn main() -> Result<(), dice::Error<'static>> {
+//! # fn main() -> Result<(), dice::Error> {
 //! let roller = Roller::builder().formatter(MyFormatter).build();
 //! let result = roller.roll("(1, 2, 3, 4, 5)kh3")?;
 //! assert_eq!(result.to_string(), "The result of the roll (❌, ❌, 3, 4, 5)kh3 was 12");
@@ -189,7 +189,7 @@
 //!
 //! ```rust
 //! # use dice::roll;
-//! # fn main() -> Result<(), dice::Error<'static>> {
+//! # fn main() -> Result<(), dice::Error> {
 //! let mut result = roll("3d6 [fire] + 1d4 [piercing]")?;
 //! println!("{result}");
 //! // example: "3d6 (4, 3, 3) [fire] + 1d4 (4) [piercing] = 14"
@@ -209,8 +209,7 @@
 //! Parsing comments is optional. Support for this can be enabled in many ways:
 //!
 //! - Globally, using a builder, see [`RollerBuilder::allow_comments`].
-//! - For individual rolls, using [`roll_with_comments`], or setting
-//!   `allow_comments` to `true` in [`roll_with_options`].
+//! - For individual rolls, using [`roll_with_options`], see [`RollerOptions`].
 //! - For individual expressions, using [`parse`] followed by one of the
 //!   `roll_expr` functions.
 //!
@@ -219,10 +218,11 @@
 //! sequence that cannot be otherwise parsed is parsed as a comment.
 //!
 //! ```rust
-//! use dice::roll_with_comments;
+//! use dice::{RollerOptions, roll_with_options};
 //!
-//! # fn main() -> Result<(), dice::Error<'static>> {
-//! let result = roll_with_comments("1d20 I rolled a d20")?;
+//! # fn main() -> Result<(), dice::Error> {
+//! let options = RollerOptions::new().allow_comments(true);
+//! let result = roll_with_options("1d20 I rolled a d20", options)?;
 //! assert!((1..=20).contains(&result.total()));
 //! assert_eq!(result.comment(), Some("I rolled a d20"));
 //! # Ok(())
@@ -256,7 +256,7 @@
 //! ```rust
 //! use dice::{ast::HasChildren, expr, roll};
 //!
-//! # fn main() -> Result<(), dice::Error<'static>> {
+//! # fn main() -> Result<(), dice::Error> {
 //! let binop = roll("1 + 2 + 3 + 4")?;
 //! let mut left = binop.expression();
 //! while let Some(node) = left.left() {
@@ -272,7 +272,7 @@
 //! ```rust
 //! use dice::{expr, roll, utils};
 //!
-//! # fn main() -> Result<(), dice::Error<'static>> {
+//! # fn main() -> Result<(), dice::Error> {
 //! let binop = roll("1 + 2 + 3 + 4")?;
 //! let left = utils::leftmost(binop.expression());
 //! assert_eq!(left.kind(), &expr::NumberKind::Literal(expr::Literal::new(1.0)));
@@ -285,7 +285,7 @@
 //! ```rust
 //! use dice::{expr, roll, utils, Formatter};
 //!
-//! # fn main() -> Result<(), dice::Error<'static>> {
+//! # fn main() -> Result<(), dice::Error> {
 //! let mixed = roll("-1d8 + 4 - (3, 1d4)kh1")?;
 //! let root = mixed.expression();
 //! let result = utils::dfs(root, |n| matches!(n.kind(), expr::NumberKind::Dice(d) if d.num() == 1 && d.sides() == 4));
@@ -297,18 +297,22 @@
 //!
 //! ## Features
 //!
-//! This library supports some optional features to enable various RNGs. If you
-//! wish to use a different RNG instead, consider not enabling the default
-//! features.
+//! This library supports some optional features, mainly to enable various RNGs.
+//! If you wish to use a different RNG instead, consider not enabling the
+//! default features.
 //!
+//! - `rand_trait`: Implement [`RandomSource`] for types that implement
+//!   [`rand::Rng`]. It is recommended to leave this enabled unless you do not
+//!   depend on [`rand`] even transitively.
 //! - `caching`: Cache parsing results in a [`quick_cache::sync::Cache`]. This
 //!   may improve performance when rolling the same expressions multiple times.
 //!   Note that when parsing with comments, the cache is always bypassed.
 //! - `pcg` (enabled by default): Use [`rand_pcg::Pcg64Dxsm`] as the default
-//!   RNG. (implies `sys_rng`, as system entropy is used to seed the RNG)
-//! - `sys_rng`: Use [`rand::rngs::SysRng`] as the default RNG.
+//!   RNG. (implies `rand`, as system entropy is used to seed the RNG)
+//! - `rand`: Use [`rand::rngs::ThreadRng`] as the default RNG, unless `pcg` or
+//!   `xoshiro` is enabled.
 //! - `xoshiro`: Use [`rand_xoshiro::Xoshiro256PlusPlus`] as the default RNG.
-//!   (overrides `pcg`, implies `sys_rng` as system entropy is used to seed the
+//!   (overrides `pcg`, implies `rand`, as system entropy is used to seed the
 //!   RNG)
 
 #![forbid(
@@ -346,81 +350,13 @@ pub mod expr;
 mod formatters;
 pub use formatters::{Formatter, MarkdownFormatter, SimpleFormatter};
 mod dice;
-pub use dice::{RollResult, Roller, RollerBuilder};
+pub use dice::{RollResult, Roller, RollerBuilder, RollerOptions};
 mod errors;
-pub use errors::Error;
+pub use errors::{Error, ParseError};
 mod parser;
+mod rng;
+pub use rng::RandomSource;
 pub mod utils;
-
-#[cfg(feature = "xoshiro")]
-type RngImpl = rand_xoshiro::Xoshiro256PlusPlus;
-#[cfg(all(feature = "pcg", not(feature = "xoshiro")))]
-type RngImpl = rand_pcg::Pcg64Dxsm;
-
-#[cfg(any(feature = "pcg", feature = "xoshiro"))]
-thread_local! {
-    static RNG: std::rc::Rc<core::cell::RefCell<RngImpl>> = std::rc::Rc::new(core::cell::RefCell::new(rand::make_rng()))
-}
-
-#[cfg(feature = "sys_rng")]
-pub(crate) struct Rng {
-    #[cfg(any(feature = "pcg", feature = "xoshiro"))]
-    inner: std::rc::Rc<core::cell::RefCell<RngImpl>>,
-    #[cfg(not(any(feature = "pcg", feature = "xoshiro")))]
-    inner: rand::rand_core::UnwrapErr<rand::rngs::SysRng>,
-}
-
-#[cfg(feature = "sys_rng")]
-impl rand::TryRng for Rng {
-    type Error = core::convert::Infallible;
-
-    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
-        #[cfg(any(feature = "pcg", feature = "xoshiro"))]
-        {
-            self.inner.borrow_mut().try_next_u32()
-        }
-        #[cfg(not(any(feature = "pcg", feature = "xoshiro")))]
-        {
-            Ok(rand::Rng::next_u32(&mut self.inner))
-        }
-    }
-
-    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
-        #[cfg(any(feature = "pcg", feature = "xoshiro"))]
-        {
-            self.inner.borrow_mut().try_next_u64()
-        }
-        #[cfg(not(any(feature = "pcg", feature = "xoshiro")))]
-        {
-            Ok(rand::Rng::next_u64(&mut self.inner))
-        }
-    }
-
-    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
-        #[cfg(any(feature = "pcg", feature = "xoshiro"))]
-        {
-            self.inner.borrow_mut().try_fill_bytes(dst)
-        }
-        #[cfg(not(any(feature = "pcg", feature = "xoshiro")))]
-        {
-            rand::Rng::fill_bytes(&mut self.inner, dst);
-            Ok(())
-        }
-    }
-}
-
-#[cfg(feature = "sys_rng")]
-#[cfg_attr(not(any(feature = "pcg", feature = "xoshiro")), expect(clippy::missing_const_for_fn))]
-pub(crate) fn rng() -> Rng {
-    #[cfg(any(feature = "pcg", feature = "xoshiro"))]
-    {
-        Rng { inner: RNG.with(std::rc::Rc::clone) }
-    }
-    #[cfg(not(any(feature = "pcg", feature = "xoshiro")))]
-    {
-        Rng { inner: rand::rand_core::UnwrapErr(rand::rngs::SysRng) }
-    }
-}
 
 static ROLLER: Roller = Roller::new();
 
@@ -430,7 +366,7 @@ static ROLLER: Roller = Roller::new();
 ///
 /// If the expression is invalid, [`Error::Syntax`] is returned.
 #[inline]
-pub fn parse(input: &str, allow_comments: bool) -> Result<ast::Expression, Error<'_>> {
+pub fn parse(input: &str, allow_comments: bool) -> Result<ast::Expression, ParseError<'_>> {
     ROLLER.parse(input, allow_comments)
 }
 
@@ -444,40 +380,10 @@ pub fn parse(input: &str, allow_comments: bool) -> Result<ast::Expression, Error
 /// [`Error::Value`] is returned. If the right hand side of a division (or
 /// modulo) is 0, [`Error::ZeroDivision`] is returned.
 #[inline]
-#[cfg(any(feature = "sys_rng", doc))]
-#[cfg_attr(all(doc, not(doctest)), doc(cfg(feature = "sys_rng")))]
-pub fn roll(input: &str) -> Result<RollResult, Error<'_>> {
+#[cfg(any(feature = "rand", doc))]
+#[cfg_attr(all(doc, not(doctest)), doc(cfg(feature = "rand")))]
+pub fn roll(input: &str) -> Result<RollResult, Error> {
     ROLLER.roll(input)
-}
-
-/// Rolls a dice expression allowing comments.
-///
-/// # Errors
-///
-/// If parsing fails, [`Error::Syntax`] is returned.
-///
-/// If the expression is invalid, such as rolling a 0-sided die,
-/// [`Error::Value`] is returned. If the right hand side of a division (or
-/// modulo) is 0, [`Error::ZeroDivision`] is returned.
-#[inline]
-#[cfg(any(feature = "sys_rng", doc))]
-#[cfg_attr(all(doc, not(doctest)), doc(cfg(feature = "sys_rng")))]
-pub fn roll_with_comments(input: &str) -> Result<RollResult, Error<'_>> {
-    ROLLER.roll_with_comments(input)
-}
-
-/// Rolls a parsed expression with the given advantage using the default RNG.
-///
-/// # Errors
-///
-/// If the expression is invalid, such as rolling a 0-sided die,
-/// [`Error::Value`] is returned. If the right hand side of a division (or
-/// modulo) is 0, [`Error::ZeroDivision`] is returned.
-#[inline]
-#[cfg(any(feature = "sys_rng", doc))]
-#[cfg_attr(all(doc, not(doctest)), doc(cfg(feature = "sys_rng")))]
-pub fn roll_expr_with_default_rng(expr: ast::Expression, adv: Advantage) -> Result<RollResult, Error<'static>> {
-    ROLLER.roll_expr_with_default_rng(expr, adv)
 }
 
 /// Rolls a dice expression with the given options.
@@ -490,27 +396,22 @@ pub fn roll_expr_with_default_rng(expr: ast::Expression, adv: Advantage) -> Resu
 /// [`Error::Value`] is returned. If the right hand side of a division (or
 /// modulo) is 0, [`Error::ZeroDivision`] is returned.
 #[inline]
-pub fn roll_with_options<'a, R: rand::Rng>(
-    input: &'a str,
-    allow_comments: bool,
-    adv: Advantage,
-    rng: &mut R,
-) -> Result<RollResult, Error<'a>> {
-    ROLLER.roll_with_options(input, allow_comments, adv, rng)
+pub fn roll_with_options<R: RandomSource>(input: &str, options: RollerOptions<R>) -> Result<RollResult, Error> {
+    ROLLER.roll_with_options(input, options)
 }
 
-/// Rolls a dice expression with the given RNG.
+/// Rolls a parsed expression with the given advantage using the default RNG.
 ///
 /// # Errors
-///
-/// If parsing fails, [`Error::Syntax`] is returned.
 ///
 /// If the expression is invalid, such as rolling a 0-sided die,
 /// [`Error::Value`] is returned. If the right hand side of a division (or
 /// modulo) is 0, [`Error::ZeroDivision`] is returned.
 #[inline]
-pub fn roll_with_rng<'a, R: rand::Rng>(input: &'a str, rng: &mut R) -> Result<RollResult, Error<'a>> {
-    ROLLER.roll_with_rng(input, rng)
+#[cfg(any(feature = "rand", doc))]
+#[cfg_attr(all(doc, not(doctest)), doc(cfg(feature = "rand")))]
+pub fn roll_expr(expr: ast::Expression, advantage: Advantage) -> Result<RollResult, Error> {
+    ROLLER.roll_expr(expr, advantage, &mut rng::rng())
 }
 
 /// Crit result.
@@ -545,8 +446,8 @@ mod tests {
     #[test]
     fn test_send_sync() {
         send_sync::<RollResult>();
-        send_sync::<Roller>();
         send_sync::<ExpressionContext>();
-        send_sync::<Error<'_>>();
+        send_sync::<ParseError<'_>>();
+        send_sync::<Error>();
     }
 }

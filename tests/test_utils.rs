@@ -2,31 +2,31 @@ use dice::{
     Advantage, Error, Formatter, SimpleFormatter,
     ast::{DiceExpr, Node},
     expr::{Literal, Number, NumberKind},
-    parse, roll, roll_expr_with_default_rng, utils,
+    parse, roll, roll_expr, utils,
 };
 
 #[test]
-fn test_leftmost() -> Result<(), Error<'static>> {
+fn test_leftmost() -> Result<(), Error> {
     let tree = parse("1d20 + 4d6 + 3", false)?;
     assert_eq!(format!("{}", utils::leftmost(&Node::from(tree.clone()))), "1d20");
-    let res = roll_expr_with_default_rng(tree, Advantage::None)?;
+    let res = roll_expr(tree, Advantage::None)?;
     let expr = res.expression();
     assert!(SimpleFormatter.format(utils::leftmost(expr)).starts_with("1d20 "));
     Ok(())
 }
 
 #[test]
-fn test_rightmost() -> Result<(), Error<'static>> {
+fn test_rightmost() -> Result<(), Error> {
     let tree = parse("1d20 + 4d6 + 3", false)?;
     assert_eq!(format!("{}", utils::rightmost(&Node::from(tree.clone()))), "3");
-    let res = roll_expr_with_default_rng(tree, Advantage::None)?;
+    let res = roll_expr(tree, Advantage::None)?;
     let expr = res.expression();
     assert_eq!(SimpleFormatter.format(utils::rightmost(expr)), "3");
     Ok(())
 }
 
 #[test]
-fn test_dfs() -> Result<(), Error<'static>> {
+fn test_dfs() -> Result<(), Error> {
     let mixed = roll("-1d8 + 4 - (3, 1d4)kh1")?;
     let result =
         utils::dfs(mixed.expression(), |n| matches!(n.kind(), NumberKind::Dice(d) if d.num() == 1 && d.sides() == 4));
@@ -36,7 +36,7 @@ fn test_dfs() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_ast_map() -> Result<(), Error<'static>> {
+fn test_ast_map() -> Result<(), Error> {
     let tree = parse("1d20 + 4d6 + 3", false)?.into();
     let mapper = |node| {
         if let Node::DiceExpr(d) = node { Node::DiceExpr(DiceExpr::new(d.num() * 2, d.sides())) } else { node.clone() }
@@ -48,7 +48,7 @@ fn test_ast_map() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_expr_map() -> Result<(), Error<'static>> {
+fn test_expr_map() -> Result<(), Error> {
     let res = roll("1 + 2 + 3")?;
     let expr = res.expression();
     let mapper = |node: Number| {
@@ -74,7 +74,7 @@ fn test_expr_map() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_adv_clone() -> Result<(), Error<'static>> {
+fn test_adv_clone() -> Result<(), Error> {
     for expr in ["1d20", "1d20+1", "1d20-1d4"] {
         let tree: Node = parse(expr, false)?.into();
         let orig = tree.clone();
@@ -92,7 +92,7 @@ fn test_adv_clone() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_inapplicable_adv_clone() -> Result<(), Error<'static>> {
+fn test_inapplicable_adv_clone() -> Result<(), Error> {
     for expr in ["1", "1d6", "1+1"] {
         let tree: Node = parse(expr, false)?.into();
         let orig = tree.clone();

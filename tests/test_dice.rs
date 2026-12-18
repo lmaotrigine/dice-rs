@@ -18,12 +18,12 @@ const STANDARD_EXPRS: &[&str] = &[
     "((10d6kh5)kl2)kh1",
 ];
 
-fn r(e: &'static str) -> Result<isize, Error<'static>> {
+fn r(e: &'static str) -> Result<isize, Error> {
     Ok(roll(e)?.total())
 }
 
 #[test]
-fn test_rolls_do_not_error() -> Result<(), Error<'static>> {
+fn test_rolls_do_not_error() -> Result<(), Error> {
     for expr in STANDARD_EXPRS {
         roll(expr)?;
     }
@@ -31,7 +31,7 @@ fn test_rolls_do_not_error() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_sane_totals() -> Result<(), Error<'static>> {
+fn test_sane_totals() -> Result<(), Error> {
     for _ in 0..1000 {
         assert!((1..=20).contains(&r("1d20")?));
         assert!((1..=100).contains(&r("1d%")?));
@@ -44,7 +44,7 @@ fn test_sane_totals() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_precedence() -> Result<(), Error<'static>> {
+fn test_precedence() -> Result<(), Error> {
     assert_eq!(r("1 + 3 * 6")?, r("1 + (3 * 6)")?);
     assert_eq!(r("1 + 3 * 6")?, 19);
     assert_eq!(r("(1 + 3) * 6")?, 24);
@@ -64,7 +64,7 @@ fn test_invalid_rolls() {
 }
 
 #[test]
-fn test_chaining() -> Result<(), Error<'static>> {
+fn test_chaining() -> Result<(), Error> {
     assert!((0..=30).contains(&r("10d6k1k2k3")?));
     assert!((0..=9).contains(&r("10d6k1ph1")?));
     assert_eq!(r("(1, 2, 3)k1k2")?, 3);
@@ -72,7 +72,7 @@ fn test_chaining() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_crit() -> Result<(), Error<'static>> {
+fn test_crit() -> Result<(), Error> {
     let mut result = roll("1d20")?;
     while result.total() != 20 {
         result = roll("1d20")?;
@@ -90,7 +90,7 @@ fn test_crit() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_literal() -> Result<(), Error<'static>> {
+fn test_literal() -> Result<(), Error> {
     assert_eq!(r("1")?, 1);
     assert_eq!(r("10000")?, 10000);
     assert_eq!(r("1.5")?, 1);
@@ -100,7 +100,7 @@ fn test_literal() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_dice() -> Result<(), Error<'static>> {
+fn test_dice() -> Result<(), Error> {
     for _ in 0..1000 {
         assert_eq!(r("0d6")?, 0);
         assert!((1..=6).contains(&r("d6")?));
@@ -115,7 +115,7 @@ fn test_dice() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_set() -> Result<(), Error<'static>> {
+fn test_set() -> Result<(), Error> {
     assert_eq!(r("(1)")?, 1);
     assert_eq!(r("(1,)")?, 1);
     assert_eq!(r("(1, 1)")?, 2);
@@ -123,7 +123,7 @@ fn test_set() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_unop() -> Result<(), Error<'static>> {
+fn test_unop() -> Result<(), Error> {
     assert_eq!(r("1")?, r("+1")?);
     assert_eq!(r("1")?, 1);
     assert_eq!(r("-1")?, -1);
@@ -133,7 +133,7 @@ fn test_unop() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_binop() -> Result<(), Error<'static>> {
+fn test_binop() -> Result<(), Error> {
     assert_eq!(r("2 + 2")?, 4);
     assert_eq!(r("2 - 2")?, 0);
     assert_eq!(r("2 * 5")?, 10);
@@ -144,7 +144,7 @@ fn test_binop() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_binop_dice() -> Result<(), Error<'static>> {
+fn test_binop_dice() -> Result<(), Error> {
     for _ in 0..1000 {
         assert!((3..=8).contains(&r("2 + 1d6")?));
         assert!((2..=12).contains(&r("2 * 1d6")?));
@@ -164,7 +164,7 @@ fn test_zero_division() {
 }
 
 #[test]
-fn test_comparison() -> Result<(), Error<'static>> {
+fn test_comparison() -> Result<(), Error> {
     assert_eq!(r("1 == 1")?, 1);
     assert_eq!(r("1 == 2")?, 0);
     assert_eq!(r("1 > 1")?, 0);
@@ -181,7 +181,7 @@ fn test_comparison() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_selectors() -> Result<(), Error<'static>> {
+fn test_selectors() -> Result<(), Error> {
     assert_eq!(r("(1, 2, 3, 4, 5)k3")?, 3);
     assert_eq!(r("(1, 2, 3, 4, 5)k<3")?, 3);
     assert_eq!(r("(1, 2, 3, 4, 5)k>3")?, 9);
@@ -193,7 +193,7 @@ fn test_selectors() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_k() -> Result<(), Error<'static>> {
+fn test_k() -> Result<(), Error> {
     assert_eq!(r("(1, 2, 3, 4, 5)k3")?, 3);
     assert_eq!(r("(1, 2, 3, 4, 5)k1k2")?, 3);
     assert_eq!(r("(1, 2, 3, 4, 5)kh1kl1")?, 6);
@@ -201,7 +201,7 @@ fn test_k() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_p() -> Result<(), Error<'static>> {
+fn test_p() -> Result<(), Error> {
     assert_eq!(r("(1, 2, 3, 4, 5)p3")?, 12);
     assert_eq!(r("(1, 2, 3, 4, 5)p1p2")?, 12);
     assert_eq!(r("(1, 2, 3, 4, 5)ph1pl1")?, 9);
@@ -209,7 +209,7 @@ fn test_p() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_rr() -> Result<(), Error<'static>> {
+fn test_rr() -> Result<(), Error> {
     assert_eq!(r("1d20rr<20")?, 20);
     assert_eq!(r("1d20rr>1")?, 1);
     assert!(matches!(r("1d20rr<21"), Err(Error::RollLimitExceeded)));
@@ -218,21 +218,21 @@ fn test_rr() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_ro() -> Result<(), Error<'static>> {
+fn test_ro() -> Result<(), Error> {
     assert_eq!(r("1d1ro1")?, 1);
     assert!((1..=6).contains(&r("1d6rol1")?));
     Ok(())
 }
 
 #[test]
-fn test_ra() -> Result<(), Error<'static>> {
+fn test_ra() -> Result<(), Error> {
     assert_eq!(r("1d1ra1")?, 2);
     assert!((2..=12).contains(&r("1d6ral1")?));
     Ok(())
 }
 
 #[test]
-fn test_e() -> Result<(), Error<'static>> {
+fn test_e() -> Result<(), Error> {
     assert_eq!(r("1d2e2")? % 2, 1);
     assert!(matches!(roll("1d20e<21"), Err(Error::RollLimitExceeded)));
     assert!(matches!(roll("1d1e1"), Err(Error::RollLimitExceeded)));
@@ -240,7 +240,7 @@ fn test_e() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_mi() -> Result<(), Error<'static>> {
+fn test_mi() -> Result<(), Error> {
     assert_eq!(r("10d6mi6")?, 60);
     assert_eq!(r("10d6mi10")?, 100);
     assert!((20..=60).contains(&r("10d6mi2")?));
@@ -248,7 +248,7 @@ fn test_mi() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_ma() -> Result<(), Error<'static>> {
+fn test_ma() -> Result<(), Error> {
     assert_eq!(r("10d6ma1")?, 10);
     assert_eq!(r("10d6ma0")?, 0);
     assert!((10..=50).contains(&r("10d6ma5")?));
@@ -256,7 +256,7 @@ fn test_ma() -> Result<(), Error<'static>> {
 }
 
 #[test]
-fn test_correct_results() -> Result<(), Error<'static>> {
+fn test_correct_results() -> Result<(), Error> {
     let mut result = roll("1 + 2 + 3")?;
     assert_eq!(result.total(), 6);
     assert_eq!(format!("{result}"), "1 + 2 + 3 = 6");

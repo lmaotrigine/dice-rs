@@ -12,7 +12,7 @@ use crate::{
 ///
 /// ```rust
 /// # use dice::{Advantage, utils::ast_with_adv};
-/// # fn main() -> Result<(), dice::Error<'static>> {
+/// # fn main() -> Result<(), dice::Error> {
 /// let tree = dice::parse("1d20 + 5", false)?;
 /// assert_eq!(format!("{tree}"), "1d20 + 5");
 /// let with_adv = ast_with_adv(tree.into(), Advantage::Advantage);

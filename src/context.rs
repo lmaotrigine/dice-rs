@@ -10,7 +10,7 @@ pub trait RollCounter {
     ///
     /// If no more rolls can be counted, implementations should return
     /// [`Error::RollLimitExceeded`].
-    fn count_rolls(&mut self, n: usize) -> Result<(), Error<'static>>;
+    fn count_rolls(&mut self, n: usize) -> Result<(), Error>;
 }
 
 /// A context that manages [`RollCounter`]s for a [`Roller`][crate::Roller].
@@ -42,7 +42,7 @@ impl ExpressionContext {
 }
 
 impl RollCounter for ExpressionContext {
-    fn count_rolls(&mut self, n: usize) -> Result<(), Error<'static>> {
+    fn count_rolls(&mut self, n: usize) -> Result<(), Error> {
         self.rolls += n;
         if self.rolls > self.max_rolls { Err(Error::RollLimitExceeded) } else { Ok(()) }
     }
@@ -67,7 +67,7 @@ impl Context for ExpressionContext {
 }
 
 impl<T: RollCounter, U: core::ops::DerefMut<Target = T>> RollCounter for U {
-    fn count_rolls(&mut self, n: usize) -> Result<(), Error<'static>> {
+    fn count_rolls(&mut self, n: usize) -> Result<(), Error> {
         (**self).count_rolls(n)
     }
 }
