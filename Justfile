@@ -20,7 +20,7 @@ index-header := (
 doc:
   #!/bin/sh
   cargo clean --doc
-  cargo +nightly doc --all-features --no-deps
+  cargo +nightly doc --all-features --no-deps -Z rustdoc-map
   rm -f target/doc/.lock
   printf '{{index-header}}' > target/doc/index.html
 
