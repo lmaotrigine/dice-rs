@@ -1,0 +1,51 @@
+submitter:
+  git.sr.ht:
+    enabled: true
+    allow-refs:
+      - refs/heads/mistress
+image: alpine/latest
+sources:
+  - https://git.sr.ht/~lmaotrigine/dice
+environment:
+  CARGO_TERM_COLOR: always
+packages:
+  - curl
+  - ca-certificates
+  - clang
+  - lld
+  - python3
+tasks:
+  - setup-rust: |
+      curl -fsSL https://sh.rustup.rs -o rustup.sh
+      sh rustup.sh -y --profile minimal
+      . $HOME/.cargo/env
+      rustup toolchain install 1.96 stable nightly
+      rustup +nightly component add rustfmt clippy
+  - binstall: |
+      . $HOME/.cargo/env
+      curl -fsSLo binstall.sh \
+        https://github.com/cargo-bins/cargo-binstall/raw/main/install-from-binstall-release.sh
+      BINSTALL_DEBUG=1 bash binstall.sh
+      cat > $HOME/.cargo/binstall.toml <<EOF
+      confirm = false
+      track_installs = false
+      continue_on_failure = false
+      strategies = []
+      [telemetry]
+      enabled = false
+      consent_asked = true
+      EOF
+      cargo binstall cargo-hack cargo-nextest
+  - lint: |
+      . $HOME/.cargo/env
+      cd dice
+      cargo +nightly hack clippy --feature-powerset
+      cargo +nightly fmt --check
+      ./generate_readme.py check
+  - test: |
+      . $HOME/.cargo/env
+      cd dice
+      cargo nextest run --all-features --verbose \
+        --target x86_64-unknown-linux-musl
+      cargo test --doc --all-features --target x86_64-unknown-linux-musl
+      cargo +1.96 check --all-features --target x86_64-unknown-linux-musl
