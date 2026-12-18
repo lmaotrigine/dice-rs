@@ -338,8 +338,6 @@
 )]
 #![warn(missing_docs)]
 #![cfg_attr(all(doc, not(doctest)), feature(doc_cfg))]
-// xoshiro overrides pcg
-#![cfg_attr(all(feature = "pcg", feature = "xoshiro"), expect(unused_crate_dependencies))]
 
 mod context;
 pub use context::{Context, ExpressionContext, RollCounter};
