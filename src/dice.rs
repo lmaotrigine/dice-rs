@@ -457,6 +457,13 @@ impl<C: Context, F: Formatter + Clone> Roller<C, F> {
         if allow_comments { Self::parse_comment(expr) } else { Self::parse_no_comment(expr) }
     }
 
+    #[inline]
+    #[doc(hidden)]
+    #[cfg(feature = "rand")]
+    pub fn default_rng(&self) -> crate::rng::Rng {
+        crate::rng::rng()
+    }
+
     /// Rolls a parsed expression with the given advantage and RNG.
     ///
     /// # Errors
